@@ -1,8 +1,15 @@
 document.documentElement.classList.add('has-js');
 
 /* ==========================================================================
-1. CONSTANTES Y DICCIONARIOS
+1. CONSTANTES, DICCIONARIOS Y ELEMENTOS DEL DOM
    ========================================================================== */
+const root = document.documentElement;
+const themeToggle = document.getElementById('themeToggle');
+const langToggle = document.getElementById('langToggle');
+const cert2Link = document.getElementById('cert2Link');
+const navToggle = document.getElementById('navToggle');
+const navLinks = document.getElementById('navLinks');
+
 const CERT2_HREF = {
   es: 'assets/certs/cisco-introduccion-ciberseguridad-es.pdf',
   en: 'assets/certs/cisco-introduction-cybersecurity-en.pdf'
@@ -104,164 +111,126 @@ const I18N = {
 };
 
 /* ==========================================================================
-2. HELPERS DE ALMACENAMIENTO Y VALIDACIÓN
+2. FUNCIONES DE LÓGICA (TEMA E IDIOMA)
    ========================================================================== */
-function normalizeLang(lang) {
-  if (typeof lang !== 'string') return 'es';
-  const short = lang.toLowerCase().slice(0, 2);
-  return Object.prototype.hasOwnProperty.call(I18N, short) ? short : 'es';
+function getStoredLang() {
+  try { return localStorage.getItem('lang'); } catch (e) { return null; }
+}
+function storeLang(lang) {
+  try { localStorage.setItem('lang', lang); } catch (e) { /* no disponible */ }
 }
 
-function getStoredLang() {
-  try {
-    const val = localStorage.getItem('lang');
-    return val === 'es' || val === 'en' ? val : null;
-  } catch (e) {
-    return null;
+function updateThemeLabel() {
+  const lang = root.getAttribute('lang') === 'en' ? 'en' : 'es';
+  const dict = I18N[lang];
+  if (!dict) return;
+
+  const isDark = root.getAttribute('data-theme') === 'dark';
+  if (themeToggle) {
+    themeToggle.setAttribute('aria-label', isDark ? dict.theme_to_light : dict.theme_to_dark);
   }
 }
 
-function storeLang(lang) {
-  try { localStorage.setItem('lang', normalizeLang(lang)); } catch (e) { /* no disponible */ }
+function applyLang(lang) {
+  const safeLang = lang === 'en' ? 'en' : 'es';
+  const dict = I18N[safeLang];
+
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (dict[key]) el.textContent = dict[key];
+  });
+
+  document.title = dict.doc_title;
+  root.setAttribute('lang', safeLang);
+
+  if (langToggle) {
+    langToggle.setAttribute('data-lang', safeLang);
+    langToggle.setAttribute('aria-label', dict.lang_toggle_aria);
+  }
+
+  if (cert2Link) {
+    cert2Link.setAttribute('href', CERT2_HREF[safeLang]);
+  }
+
+  updateThemeLabel();
 }
 
 function getStoredTheme() {
-  try {
-    const val = localStorage.getItem('theme');
-    return val === 'dark' || val === 'light' ? val : null;
-  } catch (e) {
-    return null;
-  }
+  try { return localStorage.getItem('theme'); } catch (e) { return null; }
 }
-
 function storeTheme(theme) {
-  try { localStorage.setItem('theme', theme === 'dark' ? 'dark' : 'light'); } catch (e) { /* no disponible */ }
+  try { localStorage.setItem('theme', theme); } catch (e) { /* no disponible */ }
+}
+function applyTheme(theme) {
+  const safeTheme = theme === 'dark' ? 'dark' : 'light';
+  root.setAttribute('data-theme', safeTheme);
+  if (themeToggle) {
+    themeToggle.setAttribute('aria-checked', String(safeTheme === 'dark'));
+  }
+  updateThemeLabel();
 }
 
 /* ==========================================================================
-3. INICIALIZACIÓN Y EVENTOS
+3. INICIALIZACIÓN (SE EJECUTA AL CARGAR LA PÁGINA)
    ========================================================================== */
-function init() {
-  const root = document.documentElement;
-  const themeToggle = document.getElementById('themeToggle');
-  const langToggle = document.getElementById('langToggle');
-  const cert2Link = document.getElementById('cert2Link');
-  const navToggle = document.getElementById('navToggle');
-  const navLinks = document.getElementById('navLinks');
+const browserLang = (navigator.language || 'es').toLowerCase().startsWith('en') ? 'en' : 'es';
+applyLang(getStoredLang() || browserLang);
 
-  function updateThemeLabel() {
-    const lang = normalizeLang(root.getAttribute('lang'));
-    const dict = I18N[lang];
-    const isDark = root.getAttribute('data-theme') === 'dark';
+const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+applyTheme(getStoredTheme() || (prefersDark ? 'dark' : 'light'));
 
-    if (themeToggle) {
-      themeToggle.setAttribute('aria-label', isDark ? dict.theme_to_light : dict.theme_to_dark);
-    }
-  }
-
-  function applyLang(lang) {
-    const safeLang = normalizeLang(lang);
-    const dict = I18N[safeLang];
-
-    document.querySelectorAll('[data-i18n]').forEach(el => {
-      const key = el.getAttribute('data-i18n');
-      if (Object.prototype.hasOwnProperty.call(dict, key)) {
-        el.textContent = dict[key];
-      }
-    });
-
-    document.title = dict.doc_title;
-    root.setAttribute('lang', safeLang);
-
-    if (langToggle) {
-      langToggle.setAttribute('data-lang', safeLang);
-      langToggle.setAttribute('aria-label', dict.lang_toggle_aria);
-    }
-
-    if (cert2Link) {
-      cert2Link.setAttribute('href', CERT2_HREF[safeLang] || CERT2_HREF.es);
-    }
-
-    updateThemeLabel();
-  }
-
-  function applyTheme(theme) {
-    const safeTheme = theme === 'dark' ? 'dark' : 'light';
-    root.setAttribute('data-theme', safeTheme);
-
-    if (themeToggle) {
-      themeToggle.setAttribute('aria-checked', String(safeTheme === 'dark'));
-    }
-
-    updateThemeLabel();
-  }
-
-  // Idioma inicial
-  const browserLang = (navigator.language || 'es').toLowerCase().startsWith('en') ? 'en' : 'es';
-  applyLang(getStoredLang() || browserLang);
-
-  // Tema inicial
-  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  applyTheme(getStoredTheme() || (prefersDark ? 'dark' : 'light'));
-
-  // Botón de tema
-  if (themeToggle) {
-    themeToggle.addEventListener('click', () => {
-      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      applyTheme(next);
-      storeTheme(next);
-    });
-  }
-
-  // Botón de idioma
-  if (langToggle) {
-    langToggle.addEventListener('click', () => {
-      const current = normalizeLang(langToggle.getAttribute('data-lang'));
-      const next = current === 'es' ? 'en' : 'es';
-      applyLang(next);
-      storeLang(next);
-    });
-  }
-
-  // Menú móvil
-  if (navToggle && navLinks) {
-    navToggle.addEventListener('click', () => {
-      const isOpen = navLinks.classList.toggle('open');
-      navToggle.setAttribute('aria-expanded', String(isOpen));
-    });
-
-    navLinks.querySelectorAll('a').forEach(a => {
-      a.addEventListener('click', () => {
-        navLinks.classList.remove('open');
-        navToggle.setAttribute('aria-expanded', 'false');
-      });
-    });
-  }
-
-  // Scroll reveal
-  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const revealEls = document.querySelectorAll('.reveal');
-
-  if (reduceMotion) {
-    revealEls.forEach(el => el.classList.add('is-visible'));
-  } else if ('IntersectionObserver' in window) {
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-          io.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
-
-    revealEls.forEach(el => io.observe(el));
-  } else {
-    revealEls.forEach(el => el.classList.add('is-visible'));
-  }
+/* ==========================================================================
+4. EVENT LISTENERS
+   ========================================================================== */
+if (themeToggle) {
+  themeToggle.addEventListener('click', () => {
+    const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    storeTheme(next);
+  });
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', init);
+if (langToggle) {
+  langToggle.addEventListener('click', () => {
+    const next = langToggle.getAttribute('data-lang') === 'es' ? 'en' : 'es';
+    applyLang(next);
+    storeLang(next);
+  });
+}
+
+if (navToggle && navLinks) {
+  navToggle.addEventListener('click', () => {
+    const isOpen = navLinks.classList.toggle('open');
+    navToggle.setAttribute('aria-expanded', String(isOpen));
+  });
+
+  navLinks.querySelectorAll('a').forEach(a => {
+    a.addEventListener('click', () => {
+      navLinks.classList.remove('open');
+      navToggle.setAttribute('aria-expanded', 'false');
+    });
+  });
+}
+
+/* ==========================================================================
+5. SCROLL REVEAL (ANIMACIONES AL HACER SCROLL)
+   ========================================================================== */
+const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const revealEls = document.querySelectorAll('.reveal');
+
+if (reduceMotion) {
+  revealEls.forEach(el => el.classList.add('is-visible'));
+} else if ('IntersectionObserver' in window) {
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('is-visible');
+        io.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+
+  revealEls.forEach(el => io.observe(el));
 } else {
-  init();
+  revealEls.forEach(el => el.classList.add('is-visible'));
 }
